@@ -187,6 +187,24 @@ export async function fetchThreatAlerts(limit = 50, from = 0): Promise<{ alerts:
     )
 
     const sourceIpValue = firstDefined(source, ["source.ip", "client.ip"])
+    const remediationActionValue = firstDefined(source, [
+      "remediation.action",
+      "response.action",
+      "action.taken",
+      "orchestration.action",
+    ])
+    const remediationDurationValue = firstDefined(source, [
+      "remediation.duration_ms",
+      "response.duration_ms",
+      "response.latency_ms",
+      "orchestration.duration_ms",
+    ])
+    const remediationDurationMsRaw =
+      typeof remediationDurationValue === "number"
+        ? remediationDurationValue
+        : typeof remediationDurationValue === "string"
+          ? Number.parseFloat(remediationDurationValue)
+          : Number.NaN
 
     return {
       id: String(hit._id ?? `THR-${String(index + 1).padStart(3, "0")}`),
@@ -201,6 +219,13 @@ export async function fetchThreatAlerts(limit = 50, from = 0): Promise<{ alerts:
       aiConfidence,
       description,
       status,
+      remediationAction:
+        remediationActionValue !== undefined
+          ? String(remediationActionValue)
+          : undefined,
+      remediationDurationMs: Number.isFinite(remediationDurationMsRaw)
+        ? remediationDurationMsRaw
+        : undefined,
       sourceIp: sourceIpValue !== undefined ? String(sourceIpValue) : undefined,
       filePath: commandLine,
     } satisfies ThreatAlert
@@ -395,5 +420,67 @@ export async function fetchOverviewStats() {
     activeThreats,
     scansToday,
     healthScore,
+  }
+}
+
+export async function fetchAgentSummaries(limit = 100) {
+  const elasticClient = getElasticClient()
+  const env = getServerEnv()
+  const size = Math.max(1, Math.min(limit, 1000))
+
+  const response = await elasticClient.search({
+    index: env.PROCESS_INDEX,
+    size: 0,
+    track_total_hits: true,
+    query: maliciousFilterQuery,
+    aggs: {
+      by_agent: {
+        terms: {
+          field: "host.id.keyword",
+          size,
+        },
+        aggs: {
+          last_seen: {
+            max: {
+              field: "@timestamp",
+            },
+          },
+        },
+      },
+    },
+  })
+
+  const buckets =
+    ((response.aggregations?.by_agent as estypes.AggregationsStringTermsAggregate)
+      ?.buckets as estypes.AggregationsStringTermsBucket[]) ?? []
+
+  const now = Date.now()
+  const agents = buckets.map((bucket) => {
+    const lastSeenValue = Number(
+      (bucket.last_seen as estypes.AggregationsMaxAggregate | undefined)?.value ?? 0
+    )
+    const lastSeenIso = Number.isFinite(lastSeenValue) && lastSeenValue > 0
+      ? new Date(lastSeenValue).toISOString()
+      : new Date().toISOString()
+    const ageMs = now - new Date(lastSeenIso).getTime()
+
+    return {
+      id: String(bucket.key),
+      hostname: String(bucket.key),
+      status: ageMs <= 5 * 60 * 1000 ? "online" : "offline",
+      lastSeen: lastSeenIso,
+      threatCount: Number(bucket.doc_count ?? 0),
+    }
+  })
+
+  const totalEvents =
+    typeof response.hits.total === "number"
+      ? response.hits.total
+      : Number(response.hits.total?.value ?? 0)
+
+  return {
+    agents,
+    totalEvents,
+    totalAgents: agents.length,
   }
 }

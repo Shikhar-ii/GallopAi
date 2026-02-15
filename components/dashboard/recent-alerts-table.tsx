@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import {
   Table,
   TableBody,
@@ -12,41 +13,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ArrowUpRight } from "lucide-react"
-import { cn } from "@/lib/utils"
-import type { Severity, ThreatAlert } from "@/lib/types/security"
-
-function severityBadge(severity: Severity) {
-  const map: Record<Severity, { label: string; className: string }> = {
-    critical: {
-      label: "Critical",
-      className: "bg-red-600/95 text-white font-bold",
-    },
-    high: {
-      label: "Warning",
-      className: "bg-orange-500/95 text-white",
-    },
-    medium: {
-      label: "Info",
-      className: "bg-blue-600/95 text-white",
-    },
-    low: {
-      label: "Info",
-      className: "bg-blue-600/95 text-white",
-    },
-  }
-  const { label, className } = map[severity]
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 text-xs",
-        className
-      )}
-    >
-      {label}
-    </span>
-  )
-}
+import type { ThreatAlert } from "@/lib/types/security"
 
 function formatTime(iso: string) {
   const d = new Date(iso)
@@ -91,7 +58,6 @@ export function RecentAlertsTable() {
               <TableHead>Time</TableHead>
               <TableHead>Agent</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead>Severity</TableHead>
               <TableHead>Action</TableHead>
             </TableRow>
           </TableHeader>
@@ -108,14 +74,16 @@ export function RecentAlertsTable() {
                   {alert.agentName}
                 </TableCell>
                 <TableCell className="text-sm">{alert.threatType}</TableCell>
-                <TableCell>{severityBadge(alert.severity)}</TableCell>
                 <TableCell>
                   <Button
+                    asChild
                     size="sm"
                     className="bg-blue-600/90 text-white transition-all hover:bg-blue-500 hover:shadow-[0_0_16px_rgba(59,130,246,0.45)]"
                   >
-                    Investigate
-                    <ArrowUpRight className="h-3.5 w-3.5" />
+                    <Link href={`/dashboard/threats?investigate=${encodeURIComponent(alert.id)}`}>
+                      Investigate
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
                   </Button>
                 </TableCell>
               </TableRow>
@@ -126,4 +94,3 @@ export function RecentAlertsTable() {
     </Card>
   )
 }
-

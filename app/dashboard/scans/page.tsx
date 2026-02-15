@@ -16,7 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { ShieldCheck, Siren, Target } from "lucide-react"
+import { ShieldCheck, Siren } from "lucide-react"
 import type { ThreatAlert } from "@/lib/types/security"
 
 function formatTime(iso: string) {
@@ -31,6 +31,7 @@ function formatTime(iso: string) {
 
 export default function ScansPage() {
   const [alerts, setAlerts] = useState<ThreatAlert[]>([])
+  const [totalEvents, setTotalEvents] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -38,8 +39,11 @@ export default function ScansPage() {
     async function load() {
       const res = await fetch("/api/dashboard/threats?limit=500", { cache: "no-store" })
       if (!res.ok || cancelled) return
-      const json = (await res.json()) as { alerts?: ThreatAlert[] }
-      if (!cancelled) setAlerts(json.alerts ?? [])
+      const json = (await res.json()) as { alerts?: ThreatAlert[]; total?: number }
+      if (!cancelled) {
+        setAlerts(json.alerts ?? [])
+        setTotalEvents(json.total ?? (json.alerts?.length ?? 0))
+      }
     }
 
     load()
@@ -57,14 +61,8 @@ export default function ScansPage() {
       (a) => new Date(a.timestamp).getTime() >= startOfToday.getTime()
     ).length
     const agentsImpacted = new Set(alerts.map((a) => a.agentId)).size
-    const avgConfidence =
-      alerts.length === 0
-        ? 0
-        : Math.round(
-            (alerts.reduce((sum, a) => sum + (a.aiConfidence ?? 0), 0) / alerts.length) * 100
-          )
 
-    return { todayCount, agentsImpacted, avgConfidence }
+    return { todayCount, agentsImpacted }
   }, [alerts])
 
   return (
@@ -76,7 +74,7 @@ export default function ScansPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card className="border-border/50 bg-card/80">
           <CardContent className="flex items-center gap-4 p-5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-destructive/10">
@@ -85,7 +83,7 @@ export default function ScansPage() {
             <div>
               <p className="text-sm text-muted-foreground">Malicious Events</p>
               <p className="text-2xl font-bold text-foreground">
-                {alerts.length}
+                {totalEvents}
               </p>
               <p className="text-xs text-muted-foreground">
                 30-day process-start detections
@@ -111,29 +109,13 @@ export default function ScansPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/50 bg-card/80">
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-success/10">
-              <Target className="h-5 w-5 text-success" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Avg AI Confidence</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats.avgConfidence}%
-              </p>
-              <p className="text-xs text-muted-foreground">
-                across all malicious events
-              </p>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       <Card className="border-border/50 bg-card/80">
         <CardHeader>
           <CardTitle className="text-base">Malicious Event Log</CardTitle>
           <CardDescription>
-            {alerts.length} events recorded. {stats.todayCount} detected today.
+            {totalEvents} events recorded. {stats.todayCount} detected today.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -166,4 +148,3 @@ export default function ScansPage() {
     </div>
   )
 }
-

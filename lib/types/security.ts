@@ -11,6 +11,8 @@ export interface ThreatAlert {
   aiConfidence?: number
   description: string
   status: ThreatStatus
+  remediationAction?: string
+  remediationDurationMs?: number
   sourceIp?: string
   filePath?: string
 }
@@ -40,4 +42,3 @@ export interface AgentSummary {
   lastSeen: string
   threatCount: number
 }
-

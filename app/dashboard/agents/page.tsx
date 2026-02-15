@@ -1,23 +1,30 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { AgentCard } from "@/components/dashboard/agent-card"
 import { GlowButton } from "@/components/ui/glow-button"
 import { Download, Server } from "lucide-react"
-import type { AgentSummary, ThreatAlert } from "@/lib/types/security"
+import type { AgentSummary } from "@/lib/types/security"
 
 export default function AgentsPage() {
-  const [alerts, setAlerts] = useState<ThreatAlert[]>([])
+  const [agents, setAgents] = useState<AgentSummary[]>([])
+  const [totalEvents, setTotalEvents] = useState(0)
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
-      const res = await fetch("/api/dashboard/threats?limit=500", { cache: "no-store" })
+      const res = await fetch("/api/dashboard/agents?limit=200", { cache: "no-store" })
       if (!res.ok || cancelled) return
-      const json = (await res.json()) as { alerts?: ThreatAlert[] }
-      if (!cancelled) setAlerts(json.alerts ?? [])
+      const json = (await res.json()) as {
+        agents?: AgentSummary[]
+        totalEvents?: number
+      }
+      if (!cancelled) {
+        setAgents(json.agents ?? [])
+        setTotalEvents(json.totalEvents ?? 0)
+      }
     }
 
     load()
@@ -28,38 +35,10 @@ export default function AgentsPage() {
     }
   }, [])
 
-  const agents = useMemo<AgentSummary[]>(() => {
-    const map = new Map<string, AgentSummary>()
-    for (const alert of alerts) {
-      const existing = map.get(alert.agentId)
-      if (!existing) {
-        map.set(alert.agentId, {
-          id: alert.agentId,
-          hostname: alert.agentName,
-          lastSeen: alert.timestamp,
-          status: "offline",
-          threatCount: 1,
-        })
-        continue
-      }
+  const sortedAgents = [...agents].sort((a, b) => b.threatCount - a.threatCount)
 
-      existing.threatCount += 1
-      if (new Date(alert.timestamp).getTime() > new Date(existing.lastSeen).getTime()) {
-        existing.lastSeen = alert.timestamp
-      }
-    }
-
-    const now = Date.now()
-    for (const agent of map.values()) {
-      const age = now - new Date(agent.lastSeen).getTime()
-      agent.status = age <= 5 * 60 * 1000 ? "online" : "offline"
-    }
-
-    return [...map.values()].sort((a, b) => b.threatCount - a.threatCount)
-  }, [alerts])
-
-  const online = agents.filter((a) => a.status === "online").length
-  const offline = agents.filter((a) => a.status === "offline").length
+  const online = sortedAgents.filter((a) => a.status === "online").length
+  const offline = sortedAgents.filter((a) => a.status === "offline").length
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +46,8 @@ export default function AgentsPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Agents</h1>
           <p className="text-sm text-muted-foreground">
-            {agents.length} agents seen in malicious telemetry &middot;{" "}
+            {sortedAgents.length} agents seen in malicious telemetry &middot;{" "}
+            <span className="text-muted-foreground">{totalEvents} malicious events</span> &middot;{" "}
             <span className="text-success">{online} online</span> &middot;{" "}
             <span className="text-muted-foreground">{offline} offline</span>
           </p>
@@ -80,7 +60,7 @@ export default function AgentsPage() {
         </GlowButton>
       </div>
 
-      {agents.length === 0 ? (
+      {sortedAgents.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border py-16">
           <Server className="h-12 w-12 text-muted-foreground" />
           <div className="text-center">
@@ -94,7 +74,7 @@ export default function AgentsPage() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {agents.map((agent) => (
+          {sortedAgents.map((agent) => (
             <AgentCard key={agent.id} agent={agent} />
           ))}
         </div>
@@ -102,4 +82,3 @@ export default function AgentsPage() {
     </div>
   )
 }
-
