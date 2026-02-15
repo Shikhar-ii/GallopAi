@@ -1,5 +1,5 @@
 [package]
-name = "codex-server"
+name = "gallop-server"
 version = "0.1.0"
 edition = "2021"
 

@@ -19,8 +19,9 @@ use libbpf_rs::skel::OpenSkel;
 use libbpf_rs::skel::Skel;
 use libbpf_rs::skel::SkelBuilder;
 
-static SERVER_URL: Lazy<String> =
-    Lazy::new(|| env::var("SERVER_URL").unwrap_or_else(|_| "http://localhost:8080".to_string()));
+static SERVER_URL: Lazy<String> = Lazy::new(|| {
+    env::var("SERVER_URL").unwrap_or_else(|_| "https://api.joingallop.com".to_string())
+});
 static HOST_ID: Lazy<String> = Lazy::new(|| {
     hostname::get()
         .unwrap_or_default()

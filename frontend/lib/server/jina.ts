@@ -3,6 +3,29 @@ import "server-only"
 const JINA_API_URL = "https://api.jina.ai/v1/embeddings"
 const JINA_MODEL = process.env.JINA_MODEL_ID || "jina-embeddings-v3"
 
+const ATTACK_TECHNIQUES = [
+  "T1059 Command and Scripting Interpreter",
+  "T1047 Windows Management Instrumentation for remote execution",
+  "T1021 Remote Services lateral movement using SSH or RDP",
+  "T1053 Scheduled Task or Cron persistence",
+  "T1569 Service Execution for persistence or privilege escalation",
+  "T1071 Application layer protocol C2 beaconing",
+  "T1105 Ingress Tool Transfer via curl or wget",
+  "T1486 Data Encrypted for Impact ransomware behavior",
+  "T1547 Boot or Logon Autostart persistence",
+  "T1055 Process Injection into running binaries",
+  "T1210 Exploitation of Remote Services",
+  "T1566 Phishing payload execution chain",
+  "T1496 Resource Hijacking crypto miner startup",
+  "T1036 Masquerading as system binaries",
+  "T1027 Obfuscated or encoded command execution",
+  "T1048 Exfiltration over alternative protocol",
+  "T1003 Credential Dumping access to secrets",
+  "T1204 User execution of downloaded scripts",
+  "T1548 Abuse Elevation Control Mechanism",
+  "T1562 Impair Defenses disabling security tools",
+]
+
 const MALICIOUS_SEEDS = [
   "reverse shell command execution",
   "netcat listener spawning shell",
@@ -192,19 +215,40 @@ export async function analyzeCommandWithJina(command: string) {
     } as const
   }
 
-  const input = [command, ...MALICIOUS_SEEDS, ...BENIGN_SEEDS]
-  const res = await fetch(JINA_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: JINA_MODEL,
-      input,
-    }),
-    cache: "no-store",
-  })
+  const input = [command, ...ATTACK_TECHNIQUES, ...MALICIOUS_SEEDS, ...BENIGN_SEEDS]
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 12_000)
+
+  let res: Response
+  try {
+    res = await fetch(JINA_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: JINA_MODEL,
+        input,
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    })
+  } catch (error) {
+    clearTimeout(timeout)
+    if (error instanceof Error && error.name === "AbortError") {
+      return {
+        configured: true,
+        error: "Jina request timed out",
+      } as const
+    }
+    return {
+      configured: true,
+      error: error instanceof Error ? error.message : "Failed to reach Jina",
+    } as const
+  } finally {
+    clearTimeout(timeout)
+  }
 
   if (!res.ok) {
     const errText = await res.text()
@@ -224,8 +268,19 @@ export async function analyzeCommandWithJina(command: string) {
   }
 
   const commandVec = data[0].embedding
-  const malVecs = data.slice(1, 1 + MALICIOUS_SEEDS.length)
-  const benignVecs = data.slice(1 + MALICIOUS_SEEDS.length)
+  const techniqueVecs = data.slice(1, 1 + ATTACK_TECHNIQUES.length)
+  const malStart = 1 + ATTACK_TECHNIQUES.length
+  const malVecs = data.slice(malStart, malStart + MALICIOUS_SEEDS.length)
+  const benignVecs = data.slice(malStart + MALICIOUS_SEEDS.length)
+
+  const techniqueScores = techniqueVecs.map((v, i) => ({
+    technique: ATTACK_TECHNIQUES[i],
+    score: cosineSimilarity(commandVec, v.embedding),
+  }))
+  const topTechnique =
+    techniqueScores.length > 0
+      ? techniqueScores.reduce((best, cur) => (cur.score > best.score ? cur : best))
+      : null
 
   const malScores = malVecs.map((v) => cosineSimilarity(commandVec, v.embedding))
   const benignScores = benignVecs.map((v) => cosineSimilarity(commandVec, v.embedding))
@@ -254,11 +309,15 @@ export async function analyzeCommandWithJina(command: string) {
       model: JINA_MODEL,
       confidence: Math.max(confidence, heuristic.minConfidence),
       label: heuristic.label,
-      reason: heuristic.reason,
+      reason: topTechnique
+        ? `${heuristic.reason}; closest technique: ${topTechnique.technique}`
+        : heuristic.reason,
       metrics: {
         maliciousSimilarity: malAvg,
         benignSimilarity: benignAvg,
+        techniqueSimilarity: topTechnique?.score ?? 0,
       },
+      technique: topTechnique?.technique,
     } as const
   }
 
@@ -267,10 +326,14 @@ export async function analyzeCommandWithJina(command: string) {
     model: JINA_MODEL,
     confidence,
     label,
-    reason: `Closest malicious pattern: ${topReason}`,
+    reason: topTechnique
+      ? `Closest attack technique: ${topTechnique.technique}`
+      : `Closest malicious pattern: ${topReason}`,
+    technique: topTechnique?.technique,
     metrics: {
       maliciousSimilarity: malAvg,
       benignSimilarity: benignAvg,
+      techniqueSimilarity: topTechnique?.score ?? 0,
     },
   } as const
 }

@@ -20,7 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 
-const INSTALL_SCRIPT = `curl -sSL https://get.gallop.security/install.sh | sudo bash`
+const INSTALL_SCRIPT = `curl -sSL https://install.joingallop.com/install.sh | sudo bash`
 
 const DEB_URL = "#"
 const RPM_URL = "#"
@@ -153,61 +153,6 @@ export default function DownloadPage() {
         </CardContent>
       </Card>
 
-      {/* Package downloads */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="border border-zinc-200/70 bg-white/70 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/40 dark:shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">Debian / Ubuntu</CardTitle>
-            <CardDescription>
-              For Debian, Ubuntu, Linux Mint, and other .deb-based
-              distributions.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full gap-2">
-              <a href={DEB_URL} download>
-                <Download className="h-4 w-4" />
-                Download .deb Package
-              </a>
-            </Button>
-            <div className="mt-4 rounded-lg bg-background p-3">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">
-                Install manually:
-              </p>
-              <code className="font-mono text-xs text-foreground">
-                sudo dpkg -i gallop-agent_1.4.2_amd64.deb
-              </code>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-zinc-200/70 bg-white/70 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/40 dark:shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">RHEL / Fedora</CardTitle>
-            <CardDescription>
-              For Red Hat, Fedora, CentOS, Rocky Linux, and other .rpm-based
-              distributions.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full gap-2">
-              <a href={RPM_URL} download>
-                <Download className="h-4 w-4" />
-                Download .rpm Package
-              </a>
-            </Button>
-            <div className="mt-4 rounded-lg bg-background p-3">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">
-                Install manually:
-              </p>
-              <code className="font-mono text-xs text-foreground">
-                sudo rpm -i gallop-agent-1.4.2.x86_64.rpm
-              </code>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Post-install verification */}
       <Card className="border border-zinc-200/70 bg-white/70 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/40 dark:shadow-none">
         <CardHeader>
@@ -225,22 +170,6 @@ export default function DownloadPage() {
             </p>
             <code className="font-mono text-sm text-foreground">
               sudo systemctl status gallop-agent
-            </code>
-          </div>
-          <div className="rounded-lg bg-background p-4">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">
-              2. Verify connection to dashboard:
-            </p>
-            <code className="font-mono text-sm text-foreground">
-              gallop-cli status
-            </code>
-          </div>
-          <div className="rounded-lg bg-background p-4">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">
-              3. Run an initial scan:
-            </p>
-            <code className="font-mono text-sm text-foreground">
-              sudo gallop-cli scan --full
             </code>
           </div>
         </CardContent>
@@ -272,7 +201,7 @@ export default function DownloadPage() {
                 </p>
                 <ul className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
                   <li>Root / sudo access for installation</li>
-                  <li>Outbound HTTPS (port 443) to api.gallop.security</li>
+                  <li>Outbound HTTPS (port 443) to api.joingallop.com</li>
                   <li>Linux kernel 4.15 or later</li>
                 </ul>
               </div>

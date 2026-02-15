@@ -22,6 +22,22 @@ import {
 import { cn } from "@/lib/utils"
 import type { ThreatAlert } from "@/lib/types/security"
 
+type JinaInsightState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "unconfigured"; message: string }
+  | { status: "error"; message: string }
+  | {
+      status: "ready"
+      label?: string
+      confidence?: number
+      reason?: string
+      technique?: string
+      metrics?: {
+        techniqueSimilarity?: number
+      }
+    }
+
 function formatTime(iso: string) {
   const d = new Date(iso)
   return d.toLocaleString("en-US", {
@@ -39,6 +55,7 @@ export default function ThreatsPage() {
   const [totalAlerts, setTotalAlerts] = useState(0)
   const [freshAlertIds, setFreshAlertIds] = useState<string[]>([])
   const [expandedAlertId, setExpandedAlertId] = useState<string | null>(null)
+  const [jinaInsights, setJinaInsights] = useState<Record<string, JinaInsightState>>({})
   const previousIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -80,6 +97,93 @@ export default function ThreatsPage() {
     setSearch(investigateId)
     setExpandedAlertId(investigateId)
   }, [])
+
+  useEffect(() => {
+    const id = expandedAlertId
+    if (!id) return
+    const existing = jinaInsights[id]
+    if (existing && existing.status !== "error") return
+
+    const alert = alerts.find((a) => a.id === id)
+    if (!alert) return
+
+    const command = alert.filePath || alert.description
+
+    setJinaInsights((prev) => ({ ...prev, [id]: { status: "loading" } }))
+
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/jina/insight?command=${encodeURIComponent(command)}`, {
+          cache: "no-store",
+        })
+
+        if (!res.ok) {
+          const text = await res.text()
+          setJinaInsights((prev) => ({
+            ...prev,
+            [id]: {
+              status: "error",
+              message: `Jina request failed (${res.status}): ${text.slice(0, 120)}`,
+            },
+          }))
+          return
+        }
+
+        const json = (await res.json()) as
+          | { configured: false; message?: string }
+          | {
+              configured: true
+              label?: string
+              confidence?: number
+              reason?: string
+              technique?: string
+              metrics?: { techniqueSimilarity?: number }
+              error?: string
+            }
+          | { error: string }
+
+        if ("configured" in json && json.configured === false) {
+          setJinaInsights((prev) => ({
+            ...prev,
+            [id]: {
+              status: "unconfigured",
+              message: json.message || "JINA_API_KEY not configured",
+            },
+          }))
+          return
+        }
+
+        if ("error" in json && json.error) {
+          setJinaInsights((prev) => ({
+            ...prev,
+            [id]: { status: "error", message: json.error },
+          }))
+          return
+        }
+
+        setJinaInsights((prev) => ({
+          ...prev,
+          [id]: {
+            status: "ready",
+            label: json.label,
+            confidence: json.confidence,
+            reason: json.reason,
+            technique: json.technique,
+            metrics: json.metrics,
+          },
+        }))
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return
+        setJinaInsights((prev) => ({
+          ...prev,
+          [id]: {
+            status: "error",
+            message: error instanceof Error ? error.message : "Failed to reach Jina",
+          },
+        }))
+      }
+    })()
+  }, [expandedAlertId, alerts])
 
   const filtered = useMemo(() => {
     return alerts
@@ -170,6 +274,7 @@ export default function ThreatsPage() {
                 const isExpanded = expandedAlertId === alert.id
                 const signature = `${alert.agentId}::${(alert.filePath || alert.description).trim()}`
                 const recurrenceCount = commandRecurrence24h.get(signature) ?? 0
+                const insight = jinaInsights[alert.id]
 
                 return (
                   <>
@@ -221,7 +326,7 @@ export default function ThreatsPage() {
                     {isExpanded && (
                       <TableRow className="hover:bg-transparent">
                         <TableCell colSpan={5} className="bg-zinc-50/70 p-4 dark:bg-zinc-900/50">
-                          <div className="grid gap-3 md:grid-cols-2">
+                          <div className="grid gap-3 md:grid-cols-3">
                             <div className="space-y-1">
                               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                 Alert Context
@@ -247,6 +352,53 @@ export default function ThreatsPage() {
                               <p className="text-xs text-muted-foreground">
                                 Suggested action: validate parent process chain, isolate host if this command is unauthorized, then terminate malicious process.
                               </p>
+                            </div>
+                            <div className="space-y-2 rounded-md border border-dashed border-emerald-200/60 bg-emerald-50/60 p-3 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/5 dark:text-emerald-50">
+                              <p className="text-xs font-semibold uppercase tracking-wide">Jina AI Categorization</p>
+                              {(!insight || insight.status === "loading") && (
+                                <p className="text-xs text-emerald-900/80 dark:text-emerald-50/70">
+                                  Evaluating attack technique via vector similarity...
+                                </p>
+                              )}
+                              {insight?.status === "unconfigured" && (
+                                <p className="text-xs text-emerald-900/80 dark:text-emerald-50/70">
+                                  {insight.message}
+                                </p>
+                              )}
+                              {insight?.status === "error" && (
+                                <p className="text-xs text-amber-800 dark:text-amber-200">
+                                  {insight.message}
+                                </p>
+                              )}
+                              {insight?.status === "ready" && (
+                                <div className="space-y-1">
+                                  <p className="text-xs">
+                                    <span className="rounded-full border border-emerald-200 bg-white/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:border-emerald-500/60 dark:bg-emerald-500/10 dark:text-emerald-50">
+                                      {insight.label ?? "Unknown"}
+                                    </span>
+                                    {insight.confidence !== undefined && (
+                                      <span className="ml-2 text-xs text-emerald-900/80 dark:text-emerald-50/70">
+                                        Confidence {Math.round(insight.confidence * 100)}%
+                                      </span>
+                                    )}
+                                  </p>
+                                  {insight.technique && (
+                                    <p className="text-xs text-emerald-900/80 dark:text-emerald-50/70">
+                                      Closest technique: {insight.technique}
+                                      {insight.metrics?.techniqueSimilarity !== undefined && (
+                                        <span className="ml-1 text-[11px] text-emerald-900/70 dark:text-emerald-100/70">
+                                          ({insight.metrics.techniqueSimilarity.toFixed(2)} similarity)
+                                        </span>
+                                      )}
+                                    </p>
+                                  )}
+                                  {insight.reason && (
+                                    <p className="text-[11px] text-emerald-900/70 dark:text-emerald-100/70">
+                                      {insight.reason}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </TableCell>

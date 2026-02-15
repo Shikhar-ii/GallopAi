@@ -14,7 +14,7 @@ import { motion } from "framer-motion"
 import { ContainerScroll } from "@/components/ui/container-scroll-animation"
 import { Button } from "@/components/ui/button"
 
-const INSTALL_CMD = "curl -sSL https://get.gallop.sh | sh"
+const INSTALL_CMD = "curl -sSL https://install.joingallop.com/install.sh | sh"
 
 function DashboardPreview() {
   return (
@@ -220,7 +220,7 @@ export function HeroScrollSection() {
                 Gallop Through the Noise.
               </h1>
               <p className="mx-auto mt-5 max-w-3xl text-lg text-muted-foreground md:text-xl">
-                Our lightweight agents don't just sit there—they gallop through your infrastructure, indexing telemetry in Elasticsearch and using Jina AI to outrun threats in real-time.
+                Our lightweight agents don't just sit there—they gallop through your infrastructure, stopping breaches as they happen.
               </p>
               <p className="mx-auto mt-2 max-w-3xl text-sm font-semibold text-primary md:text-base">
                 Security that moves at the speed of your code.

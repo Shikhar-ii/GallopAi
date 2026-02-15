@@ -1,4 +1,4 @@
-NAME := codex-agent-ingester
+NAME := gallop-agent
 
 .PHONY: all build run fmt clean
 

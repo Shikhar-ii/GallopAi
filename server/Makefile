@@ -1,4 +1,4 @@
-NAME := codex-server
+NAME := gallop-server
 
 .PHONY: build run fmt clean
 
