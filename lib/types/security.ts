@@ -9,6 +9,8 @@ export interface ThreatAlert {
   threatType: string
   severity: Severity
   aiConfidence?: number
+  aiLabel?: string
+  aiModelId?: string
   description: string
   status: ThreatStatus
   remediationAction?: string

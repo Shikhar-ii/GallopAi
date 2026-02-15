@@ -74,7 +74,7 @@ export function HealthScoreGaugeCard({
           </div>
 
           <div>
-            <p className="text-sm text-muted-foreground">Health Score</p>
+            <p className="text-sm text-muted-foreground">Risk Index</p>
             <div className={cn("mt-1 flex items-center gap-1 text-xs font-medium", trendUp ? "text-success" : "text-destructive")}>
               {trendUp ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
               <span>{`${trendUp ? "+" : ""}${trend}% from last hour`}</span>
