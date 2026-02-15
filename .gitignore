@@ -6,5 +6,42 @@ __v0_jsx-dev-runtime.ts
 # Common ignores
 node_modules/
 .next/
+.env
 .env*.local
 .DS_Store
+
+# Rust / Cargo
+target/
+**/*.rs.bk
+
+# Rustfmt
+.rustfmt.toml.bk
+
+# Cargo lock (keep for binaries; optional for libs)
+# Cargo.lock
+
+# IDEs
+.idea/
+.vscode/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs / temp
+*.log
+
+# Coverage / profiling
+*.profraw
+*.profdata
+coverage/
+tarpaulin-report.html
+lcov.info
+
+# Bench/criterion
+criterion/
+
+# Cargo tools
+.cargo/
+

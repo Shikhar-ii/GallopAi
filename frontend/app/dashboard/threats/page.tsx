@@ -39,9 +39,6 @@ export default function ThreatsPage() {
   const [totalAlerts, setTotalAlerts] = useState(0)
   const [freshAlertIds, setFreshAlertIds] = useState<string[]>([])
   const [expandedAlertId, setExpandedAlertId] = useState<string | null>(null)
-  const [jinaInsights, setJinaInsights] = useState<
-    Record<string, { loading?: boolean; error?: string; result?: unknown }>
-  >({})
   const previousIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -75,47 +72,6 @@ export default function ThreatsPage() {
       window.clearInterval(timer)
     }
   }, [])
-
-  useEffect(() => {
-    if (!expandedAlertId) return
-    const alert = alerts.find((a) => a.id === expandedAlertId)
-    if (!alert) return
-    if (jinaInsights[expandedAlertId]) return
-
-    const command = alert.filePath || alert.description
-    if (!command?.trim()) return
-
-    setJinaInsights((prev) => ({
-      ...prev,
-      [expandedAlertId]: { loading: true },
-    }))
-
-    fetch(`/api/jina/insight?command=${encodeURIComponent(command)}`, {
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        const body = await res.json()
-        if (!res.ok) {
-          throw new Error(body?.error || "Jina request failed")
-        }
-        return body
-      })
-      .then((result) => {
-        setJinaInsights((prev) => ({
-          ...prev,
-          [expandedAlertId]: { loading: false, result },
-        }))
-      })
-      .catch((err: unknown) => {
-        setJinaInsights((prev) => ({
-          ...prev,
-          [expandedAlertId]: {
-            loading: false,
-            error: err instanceof Error ? err.message : "Unknown Jina error",
-          },
-        }))
-      })
-  }, [expandedAlertId, alerts, jinaInsights])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -214,18 +170,6 @@ export default function ThreatsPage() {
                 const isExpanded = expandedAlertId === alert.id
                 const signature = `${alert.agentId}::${(alert.filePath || alert.description).trim()}`
                 const recurrenceCount = commandRecurrence24h.get(signature) ?? 0
-                const insightState = jinaInsights[alert.id]
-                const insight = insightState?.result as
-                  | {
-                      configured?: boolean
-                      confidence?: number
-                      label?: string
-                      model?: string
-                      reason?: string
-                      message?: string
-                      error?: string
-                    }
-                  | undefined
 
                 return (
                   <>
@@ -300,43 +244,9 @@ export default function ThreatsPage() {
                               <p className="rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground">
                                 {alert.filePath || alert.description}
                               </p>
-                              <div className="rounded-md border border-violet-400/25 bg-violet-500/5 p-2">
-                                <p className="text-xs font-semibold text-violet-700 dark:text-violet-200">
-                                  AI Analysis
-                                </p>
-                                {insightState?.loading && (
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    Analyzing command...
-                                  </p>
-                                )}
-                                {insightState?.error && (
-                                  <p className="mt-1 text-xs text-destructive">
-                                    {insightState.error}
-                                  </p>
-                                )}
-                                {!insightState?.loading && !insightState?.error && insight && (
-                                  <div className="mt-1 space-y-1">
-                                    {insight.configured === false ? (
-                                      <p className="text-xs text-muted-foreground">
-                                        {insight.message || "Jina not configured"}
-                                      </p>
-                                    ) : insight.error ? (
-                                      <p className="text-xs text-destructive">
-                                        {insight.error}
-                                      </p>
-                                    ) : (
-                                      <>
-                                        <p className="text-xs text-foreground">
-                                          Label: <span className="font-mono">{insight.label ?? "N/A"}</span>
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                          {insight.reason ?? "No additional reasoning."}
-                                        </p>
-                                      </>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                Suggested action: validate parent process chain, isolate host if this command is unauthorized, then terminate malicious process.
+                              </p>
                             </div>
                           </div>
                         </TableCell>

@@ -158,7 +158,6 @@ export async function fetchThreatAlerts(limit = 50, from = 0): Promise<{ alerts:
     )
     const aiConfidence = normalizeConfidence(firstDefined(source, ["ai.confidence"]))
     const aiLabel = String(firstDefined(source, ["ai.label"]) ?? "").toUpperCase()
-    const aiModelId = String(firstDefined(source, ["ai.model_id"]) ?? "")
 
     const threatType = normalizeThreatType(
       firstDefined(source, [
@@ -218,8 +217,6 @@ export async function fetchThreatAlerts(limit = 50, from = 0): Promise<{ alerts:
           : normalizeCategory(threatType),
       severity,
       aiConfidence,
-      aiLabel: aiLabel || undefined,
-      aiModelId: aiModelId || undefined,
       description,
       status,
       remediationAction:

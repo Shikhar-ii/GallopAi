@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Server, ScanSearch, Database } from "lucide-react"
 import { StatCard } from "@/components/dashboard/stat-card"
 import { ActiveThreatsCard } from "@/components/dashboard/active-threats-card"
+import { HealthScoreGaugeCard } from "@/components/dashboard/health-score-gauge-card"
 import { ThreatChart } from "@/components/dashboard/threat-chart"
 import { ThreatBreakdownChart } from "@/components/dashboard/threat-breakdown-chart"
 import { RecentAlertsTable } from "@/components/dashboard/recent-alerts-table"
@@ -107,7 +108,7 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Total Agents"
           value={overview.totalAgents}
@@ -123,6 +124,7 @@ export default function DashboardPage() {
           icon={ScanSearch}
           iconColor="text-warning"
         />
+        <HealthScoreGaugeCard score={overview.healthScore} trend={0} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -145,3 +147,4 @@ export default function DashboardPage() {
     </div>
   )
 }
+

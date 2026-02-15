@@ -46,7 +46,7 @@ function DashboardPreview() {
             <p className="text-[10px] text-zinc-400">Across all agents</p>
           </div>
           <div className="rounded-lg border border-white/10 bg-white/5 p-3 backdrop-blur-md">
-            <p className="text-[11px] text-zinc-400">Risk Index</p>
+            <p className="text-[11px] text-zinc-400">Health Score</p>
             <p className="mt-1 text-lg font-semibold text-amber-300">72%</p>
             <p className="text-[10px] text-primary">+2% from last hour</p>
           </div>

@@ -32,25 +32,17 @@ function formatTime(iso: string) {
 export default function ScansPage() {
   const [alerts, setAlerts] = useState<ThreatAlert[]>([])
   const [totalEvents, setTotalEvents] = useState(0)
-  const [todayTotal, setTodayTotal] = useState(0)
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
-      const [threatsRes, overviewRes] = await Promise.all([
-        fetch("/api/dashboard/threats?limit=500", { cache: "no-store" }),
-        fetch("/api/dashboard/overview", { cache: "no-store" }),
-      ])
-      if (!threatsRes.ok || !overviewRes.ok || cancelled) return
-
-      const threatsJson = (await threatsRes.json()) as { alerts?: ThreatAlert[]; total?: number }
-      const overviewJson = (await overviewRes.json()) as { scansToday?: number }
-
+      const res = await fetch("/api/dashboard/threats?limit=500", { cache: "no-store" })
+      if (!res.ok || cancelled) return
+      const json = (await res.json()) as { alerts?: ThreatAlert[]; total?: number }
       if (!cancelled) {
-        setAlerts(threatsJson.alerts ?? [])
-        setTotalEvents(threatsJson.total ?? (threatsJson.alerts?.length ?? 0))
-        setTodayTotal(overviewJson.scansToday ?? 0)
+        setAlerts(json.alerts ?? [])
+        setTotalEvents(json.total ?? (json.alerts?.length ?? 0))
       }
     }
 
@@ -63,9 +55,14 @@ export default function ScansPage() {
   }, [])
 
   const stats = useMemo(() => {
+    const startOfToday = new Date()
+    startOfToday.setHours(0, 0, 0, 0)
+    const todayCount = alerts.filter(
+      (a) => new Date(a.timestamp).getTime() >= startOfToday.getTime()
+    ).length
     const agentsImpacted = new Set(alerts.map((a) => a.agentId)).size
 
-    return { agentsImpacted }
+    return { todayCount, agentsImpacted }
   }, [alerts])
 
   return (
@@ -118,7 +115,7 @@ export default function ScansPage() {
         <CardHeader>
           <CardTitle className="text-base">Malicious Event Log</CardTitle>
           <CardDescription>
-            {totalEvents} events recorded. {todayTotal} detected today.
+            {totalEvents} events recorded. {stats.todayCount} detected today.
           </CardDescription>
         </CardHeader>
         <CardContent>
