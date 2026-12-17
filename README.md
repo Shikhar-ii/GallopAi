@@ -1,10 +1,14 @@
 # Gallop Defensive Agents
 
-Multi-agent defense framework composed of three cooperating services:
+Gallop is a defensive security platform that detects suspicious activity on Linux hosts and turns detections into bounded, automated responses. It connects endpoint telemetry, a centralized control plane, and a web dashboard so security teams can see threats, send instructions to hosts, and track remediation results.
 
-- `agent/`: Rust + eBPF responder that observes process starts and executes bounded remediation tasks.
-- `server/`: Axum control plane that coordinates detections, queues actions, and brokers AI reasoning for agents.
-- `frontend/`: Next.js 16 command console that renders the current posture and suggests next actions via Jina embeddings.
+The project has three cooperating parts:
+
+- `agent/`: A Rust and eBPF agent that runs on Linux hosts, observes process execution, accepts scoped instructions, and reports action results.
+- `server/`: An Axum control plane that receives telemetry, stores detections in Elasticsearch, queues agent commands, and proxies AI requests.
+- `frontend/`: A Next.js command console that displays threats and agent health, searches Elasticsearch data, and helps teams review suggested actions.
+
+Gallop is designed around a closed-loop workflow: **observe → analyze → act → verify**. The agent identifies local activity, the server organizes and routes it, and the dashboard gives operators a shared view of what happened and what was remediated.
 
 ## Plain-English Overview
 - Mission: shrink detection-to-containment time with cooperating agents.
